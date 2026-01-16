@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Battle Royale IPA: Generator Edition</title>
+    <style>
+        /* WARNA PEMAIN */
+        :root { 
+            --p1-bg: linear-gradient(180deg, #2c3e50, #c0392b);
+            --p2-bg: linear-gradient(180deg, #2c3e50, #2980b9);
+            --p3-bg: linear-gradient(180deg, #2c3e50, #27ae60);
+            --p4-bg: linear-gradient(180deg, #2c3e50, #d35400);
+            --bg-color: #2f3640; 
+            --text-color: white; 
+        }
+
+        body { margin: 0; font-family: 'Segoe UI', sans-serif; background: var(--bg-color); color: var(--text-color); overflow: hidden; height: 100vh; display: flex; flex-direction: column; }
+
+        /* HEADER */
+        .header { height: 50px; display: flex; justify-content: space-between; align-items: center; padding: 0 20px; background: rgba(0,0,0,0.4); z-index: 5; }
+        .round-info { font-size: 1.2em; font-weight: bold; color: #fbc531; }
+        .sound-toggle { background: none; border: 1px solid white; color: white; padding: 5px 10px; border-radius: 5px; cursor: pointer; font-size: 0.8em; }
+        .sound-toggle:hover { background: white; color: black; }
+
+        /* ARENA */
+        .arena { display: grid; flex: 1; height: calc(100vh - 50px); width: 100%; transition: all 0.5s; }
+        .mode-2 { grid-template-columns: 1fr 1fr; }
+        .mode-4 { grid-template-columns: repeat(4, 1fr); }
+
+        /* ZONA PEMAIN */
+        .player-zone { 
+            position: relative; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; 
+            padding: 10px; border-left: 1px solid rgba(255,255,255,0.1); border-right: 1px solid rgba(255,255,255,0.1); 
+            transition: opacity 0.2s; padding-bottom: 20px; overflow: hidden; 
+        }
+        .p1 { background: var(--p1-bg); }
+        .p2 { background: var(--p2-bg); }
+        .p3 { background: var(--p3-bg); }
+        .p4 { background: var(--p4-bg); }
+
+        .player-info-top { position: absolute; top: 20px; width: 100%; text-align: center; transition: 0.3s; z-index: 2; }
+        .score-box { font-size: 2.5em; font-weight: bold; text-shadow: 2px 2px 0px rgba(0,0,0,0.5); line-height: 1; margin-bottom: 5px; }
+        .player-name { font-size: 0.9em; font-weight: bold; text-transform: uppercase; letter-spacing: 1px; background: rgba(0,0,0,0.3); padding: 2px 8px; border-radius: 10px; display: inline-block; }
+
+        .btn-grid { display: flex; flex-direction: column; gap: 8px; width: 90%; margin-top: auto; transition: 0.3s; z-index: 2; }
+        .mode-2 .btn-grid { display: grid; grid-template-columns: 1fr 1fr; }
+        .mode-4 .btn-grid { display: flex; flex-direction: column; gap: 10px; }
+
+        .ans-btn { padding: 15px; font-size: 1em; border: none; border-radius: 8px; cursor: pointer; color: #2d3436; font-weight: bold; background: white; white-space: normal; line-height: 1.1; box-shadow: 0 4px 0 rgba(0,0,0,0.2); transition: 0.1s; min-height: 50px; }
+        .ans-btn:active { transform: translateY(4px); box-shadow: none; }
+
+        /* EFEK KEMBANG API */
+        .particle {
+            position: absolute; width: 12px; height: 12px; border-radius: 50%; pointer-events: none;
+            animation: explode 1.2s ease-out forwards; z-index: 1;
+        }
+        @keyframes explode {
+            0% { transform: translate(0, 0) scale(1); opacity: 1; }
+            100% { transform: translate(var(--tx), var(--ty)) scale(0.5); opacity: 0; }
+        }
+
+        .question-overlay { position: absolute; top: 25%; left: 50%; transform: translate(-50%, -50%); width: 50%; min-width: 320px; background: white; color: #2d3436; padding: 15px; border-radius: 15px; text-align: center; box-shadow: 0 10px 40px rgba(0,0,0,0.6); z-index: 20; border: 4px solid #fbc531; transition: 0.3s; }
+        .question-text { font-size: 1.2em; font-weight: bold; margin-bottom: 5px; }
+        .timer-bar { height: 8px; background: #e74c3c; width: 100%; margin-top: 5px; transition: width 1s linear; }
+
+        .end-content { display: flex; flex-direction: column; justify-content: center; align-items: center; height: 100%; width: 100%; text-align: center; animation: fadeIn 0.5s; z-index: 5; }
+        .winner-title { font-size: 2em; color: #f1c40f; text-shadow: 2px 2px 0 #000; margin: 0; }
+        .loser-title { font-size: 1.8em; color: white; opacity: 0.8; margin: 0; }
+        .final-score { font-size: 4em; font-weight: bold; margin: 10px 0; }
+        .winner-input { padding: 10px; border-radius: 5px; border: none; font-size: 1em; width: 80%; margin-bottom: 10px; text-align: center; }
+        .save-btn { background: #27ae60; color: white; border: none; padding: 10px 20px; font-size: 1em; border-radius: 5px; cursor: pointer; font-weight: bold; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+
+        .modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.92); display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 99; text-align: center; }
+        .hidden { display: none; }
+        .mode-select { display: flex; gap: 20px; margin-top: 20px; }
+        .big-btn { padding: 20px 30px; font-size: 1.2em; border: none; border-radius: 15px; color: white; cursor: pointer; font-weight: bold; transition: 0.2s; display: flex; flex-direction: column; align-items: center; min-width: 150px; }
+        .big-btn:hover { transform: scale(1.05); }
+        .btn-2p { background: #3498db; }
+        .btn-4p { background: #e67e22; }
+
+    </style>
+</head>
+<body>
+
+    <div id="startScreen" class="modal">
+        <h1 style="font-size: 3em; color: #fbc531; margin: 0;">BATTLE ROYALE IPA</h1>
+        <p style="color: #ccc; margin-bottom: 30px;">Getaran, Gelombang & Bunyi</p>
+        
+        <div class="leaderboard-container" style="background:white; color:black; padding:15px; border-radius:10px; margin-bottom:20px; width:300px; text-align:left; max-height: 150px; overflow-y:auto;">
+            <h4 style="margin:0 0 10px 0; text-align:center; border-bottom:1px solid #ccc;">🏆 Hall of Fame</h4>
+            <div id="leaderboardList"></div>
+        </div>
+
+        <h3>Pilih Mode:</h3>
+        <div class="mode-select">
+            <button class="big-btn btn-2p" onclick="initGame(2)">⚔️ DUEL (2P)</button>
+            <button class="big-btn btn-4p" onclick="initGame(4)">💥 WAR (4P)</button>
+        </div>
+        <p style="font-size: 0.8em; margin-top: 20px; color: #aaa;">Klik mode untuk mulai (Musik otomatis dibuat)</p>
+    </div>
+
+    <div class="header">
+        <div>IPA KELAS 8</div>
+        <div class="round-info">Soal <span id="qNum">1</span> / 8</div>
+        <div style="display:flex; align-items:center; gap:10px;">
+            <button class="sound-toggle" onclick="toggleMute()">🎵 Suara: ON</button>
+            <div id="timerText">⏳</div>
+        </div>
+    </div>
+
+    <div class="question-overlay" id="questionBox">
+        <div id="questionText" class="question-text">Loading...</div>
+        <div class="timer-bar" id="timerBar"></div>
+    </div>
+
+    <div id="gameArena" class="arena mode-2">
+        <div class="player-zone p1" id="p1Panel">
+            <div class="player-info-top"><div class="score-box" id="scoreP1">0</div><div class="player-name">P1 (Merah)</div></div>
+            <div class="btn-grid" id="gridP1"></div>
+        </div>
+        <div class="player-zone p2" id="p2Panel">
+            <div class="player-info-top"><div class="score-box" id="scoreP2">0</div><div class="player-name">P2 (Biru)</div></div>
+            <div class="btn-grid" id="gridP2"></div>
+        </div>
+        <div class="player-zone p3" id="p3Panel" style="display:none;">
+            <div class="player-info-top"><div class="score-box" id="scoreP3">0</div><div class="player-name">P3 (Hijau)</div></div>
+            <div class="btn-grid" id="gridP3"></div>
+        </div>
+        <div class="player-zone p4" id="p4Panel" style="display:none;">
+            <div class="player-info-top"><div class="score-box" id="scoreP4">0</div><div class="player-name">P4 (Oranye)</div></div>
+            <div class="btn-grid" id="gridP4"></div>
+        </div>
+    </div>
+
+<script>
+    // ============================================
+    // SISTEM AUDIO CANGGIH (TANPA FILE EKSTERNAL)
+    // ============================================
+    const AudioEngine = {
+        ctx: new (window.AudioContext || window.webkitAudioContext)(),
+        isMuted: false,
+        bgInterval: null,
+        
+        // Memulai Audio Engine
+        init: function() {
+            if (this.ctx.state === 'suspended') this.ctx.resume();
+        },
+
+        // Suara SFX (Benar/Salah/Menang)
+        playTone: function(type) {
+            if (this.isMuted) return;
+            const t = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+
+            if (type === 'correct') { // TING-TING!
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(600, t);
+                osc.frequency.exponentialRampToValueAtTime(1200, t + 0.1);
+                gain.gain.setValueAtTime(0.3, t);
+                gain.gain.exponentialRampToValueAtTime(0.01, t + 0.5);
+                osc.start(t); osc.stop(t + 0.5);
+            } 
+            else if (type === 'wrong') { // BUZZ!
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(100, t);
+                osc.frequency.linearRampToValueAtTime(50, t + 0.3);
+                gain.gain.setValueAtTime(0.3, t);
+                gain.gain.linearRampToValueAtTime(0.01, t + 0.3);
+                osc.start(t); osc.stop(t + 0.3);
+            }
+            else if (type === 'win') { // FANFARE
+                osc.type = 'square';
+                // Nada C-E-G-C (Arpeggio Cepat)
+                [523.25, 659.25, 783.99, 1046.50].forEach((freq, i) => {
+                    const osc2 = this.ctx.createOscillator();
+                    const gain2 = this.ctx.createGain();
+                    osc2.type = 'triangle';
+                    osc2.connect(gain2);
+                    gain2.connect(this.ctx.destination);
+                    osc2.frequency.value = freq;
+                    gain2.gain.setValueAtTime(0.2, t + i*0.1);
+                    gain2.gain.exponentialRampToValueAtTime(0.01, t + i*0.1 + 0.4);
+                    osc2.start(t + i*0.1);
+                    osc2.stop(t + i*0.1 + 0.4);
+                });
+            }
+        },
+
+        // Musik Latar "Quiz Tension" (Looping Detak Jam & Bass)
+        startMusic: function() {
+            if (this.bgInterval) clearInterval(this.bgInterval);
+            this.playBeat(); // Play langsung
+            this.bgInterval = setInterval(() => {
+                if (!this.isMuted) this.playBeat();
+            }, 1000); // Loop setiap 1 detik
+        },
+
+        stopMusic: function() {
+            if (this.bgInterval) clearInterval(this.bgInterval);
+        },
+
+        playBeat: function() {
+            const t = this.ctx.currentTime;
+            
+            // 1. Suara Detak Jam (High Tick)
+            const tick = this.ctx.createOscillator();
+            const tickGain = this.ctx.createGain();
+            tick.connect(tickGain);
+            tickGain.connect(this.ctx.destination);
+            tick.type = 'triangle';
+            tick.frequency.setValueAtTime(800, t);
+            tickGain.gain.setValueAtTime(0.05, t);
+            tickGain.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+            tick.start(t); tick.stop(t + 0.05);
+
+            // 2. Suara Bass Halus (Low Drone)
+            const bass = this.ctx.createOscillator();
+            const bassGain = this.ctx.createGain();
+            bass.connect(bassGain);
+            bassGain.connect(this.ctx.destination);
+            bass.type = 'sine';
+            bass.frequency.setValueAtTime(60, t);
+            bassGain.gain.setValueAtTime(0.1, t);
+            bassGain.gain.exponentialRampToValueAtTime(0.001, t + 0.8);
+            bass.start(t); bass.stop(t + 0.8);
+        }
+    };
+
+    function toggleMute() {
+        AudioEngine.isMuted = !AudioEngine.isMuted;
+        const btn = document.querySelector('.sound-toggle');
+        if (AudioEngine.isMuted) {
+            btn.innerText = "🔇 Suara: OFF";
+            AudioEngine.stopMusic();
+        } else {
+            btn.innerText = "🎵 Suara: ON";
+            AudioEngine.startMusic();
+        }
+    }
+
+    // --- GAME DATA ---
+    const questionBank = [
+        { q: "Gerakan bolak-balik melalui titik kesetimbangan...", opt: ["Getaran", "Gelombang", "Frekuensi", "Amplitudo"], a: 0 },
+        { q: "Satuan Internasional untuk Frekuensi...", opt: ["Sekon", "Meter", "Hertz", "Watt"], a: 2 },
+        { q: "Waktu untuk 1 getaran penuh...", opt: ["Frekuensi", "Amplitudo", "Periode", "Simpangan"], a: 2 },
+        { q: "Simpangan terjauh dari titik setimbang...", opt: ["Periode", "Frekuensi", "Amplitudo", "Lambda"], a: 2 },
+        { q: "Rumus hubungan T dan f...", opt: ["T = f", "T = 1/f", "T = f x 2", "T = 1 - f"], a: 1 },
+        { q: "Jika f = 50 Hz, maka T = ...", opt: ["0.02 s", "0.2 s", "2 s", "50 s"], a: 0 },
+        { q: "Gelombang yang butuh medium...", opt: ["Mekanik", "Elektromagnetik", "Cahaya", "X-Ray"], a: 0 },
+        { q: "Bunyi pantul yang memperkuat bunyi asli...", opt: ["Gaung", "Gema", "Resonansi", "Kerdam"], a: 2 },
+        { q: "Bunyi > 20.000 Hz...", opt: ["Infrasonik", "Audiosonik", "Ultrasonik", "Supersonik"], a: 2 },
+        { q: "Hewan pendengar ultrasonik...", opt: ["Jangkrik", "Kelelawar", "Gajah", "Ayam"], a: 1 },
+        { q: "Cepat rambat bunyi terbesar di...", opt: ["Udara", "Air", "Besi (Padat)", "Vakum"], a: 2 },
+        { q: "Gelombang arah rambat tegak lurus getar...", opt: ["Longitudinal", "Transversal", "Bunyi", "Slinki"], a: 1 },
+        { q: "Satu bukit satu lembah disebut...", opt: ["1 Amplitudo", "1 Lambda", "1 Periode", "1 Frekuensi"], a: 1 },
+        { q: "Rumus Cepat Rambat (v)...", opt: ["v = λ . f", "v = λ / f", "v = T . f", "v = f / λ"], a: 0 },
+        { q: "Bunyi tidak terdengar di...", opt: ["Air", "Ruang Hampa", "Kayu", "Gas"], a: 1 }
+    ];
+
+    // --- GAME STATE ---
+    let activePlayers = 2;
+    let activeQuestions = [];
+    let currentQIdx = 0;
+    let scores = [0, 0, 0, 0];
+    let locks = [false, false, false, false];
+    let timer;
+    let timeLeft = 15;
+    const TOTAL_ROUNDS = 8;
+    const LOCK_DURATION = 3000;
+
+    renderLeaderboard();
+
+    function initGame(numPlayers) {
+        // Init Audio
+        AudioEngine.init();
+        AudioEngine.startMusic();
+
+        activePlayers = numPlayers;
+        const arena = document.getElementById('gameArena');
+        
+        if (numPlayers === 4) {
+            arena.classList.replace('mode-2', 'mode-4');
+            document.getElementById('p3Panel').style.display = 'flex';
+            document.getElementById('p4Panel').style.display = 'flex';
+        } else {
+            arena.classList.replace('mode-4', 'mode-2');
+            document.getElementById('p3Panel').style.display = 'none';
+            document.getElementById('p4Panel').style.display = 'none';
+        }
+
+        activeQuestions = shuffleArray(questionBank).slice(0, TOTAL_ROUNDS);
+        document.getElementById('startScreen').classList.add('hidden');
+        document.getElementById('questionBox').style.display = 'block';
+        
+        for(let i=1; i<=4; i++) {
+            const p = document.getElementById(`p${i}Panel`);
+            p.innerHTML = `
+                <div class="player-info-top">
+                    <div class="score-box" id="scoreP${i}">0</div>
+                    <div class="player-name">P${i}</div>
+                </div>
+                <div class="btn-grid" id="gridP${i}"></div>
+            `;
+            p.style.background = ""; 
+            p.style.opacity = "1";
+        }
+        scores = [0,0,0,0];
+
+        loadQuestion();
+    }
+
+    function shuffleArray(array) {
+        let arr = [...array];
+        for (let i = arr.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+        return arr;
+    }
+
+    // --- FIREWORKS ---
+    function createFirework(panelId) {
+        const panel = document.getElementById(panelId);
+        for(let i=0; i<30; i++) {
+            const p = document.createElement('div');
+            p.className = 'particle';
+            const colors = ['#f1c40f', '#e74c3c', '#2ecc71', '#3498db', '#9b59b6', '#fff'];
+            p.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+            p.style.left = '50%'; p.style.top = '50%';
+            
+            const angle = Math.random() * Math.PI * 2;
+            const velocity = 50 + Math.random() * 150; 
+            const tx = Math.cos(angle) * velocity;
+            const ty = Math.sin(angle) * velocity;
+            
+            p.style.setProperty('--tx', `${tx}px`);
+            p.style.setProperty('--ty', `${ty}px`);
+            panel.appendChild(p);
+            setTimeout(() => p.remove(), 1500); 
+        }
+    }
+
+    // --- GAMEPLAY ---
+    function loadQuestion() {
+        if (currentQIdx >= activeQuestions.length) {
+            finishGame();
+            return;
+        }
+
+        const q = activeQuestions[currentQIdx];
+        document.getElementById('qNum').innerText = currentQIdx + 1;
+        document.getElementById('questionText').innerText = q.q;
+
+        locks = [false, false, false, false];
+        for(let i=1; i<=activePlayers; i++) {
+            const panel = document.getElementById(`p${i}Panel`);
+            panel.style.opacity = "1";
+            panel.style.filter = "none";
+            renderButtons(i, q.opt, q.a);
+        }
+
+        startTimer();
+    }
+
+    function renderButtons(playerNum, options, correctIdx) {
+        const grid = document.getElementById(`gridP${playerNum}`);
+        grid.innerHTML = "";
+        options.forEach((opt, idx) => {
+            const btn = document.createElement('button');
+            btn.className = 'ans-btn';
+            btn.innerText = opt;
+            btn.onclick = () => handleAnswer(playerNum, idx, correctIdx);
+            grid.appendChild(btn);
+        });
+    }
+
+    function handleAnswer(playerNum, choiceIdx, correctIdx) {
+        const pIndex = playerNum - 1; 
+        if (locks[pIndex]) return;
+
+        if (choiceIdx === correctIdx) {
+            // BENAR
+            AudioEngine.playTone('correct');
+            
+            clearInterval(timer);
+            const points = 100 + (Math.ceil(timeLeft) * 10);
+            scores[pIndex] += points;
+            
+            updateScores();
+            
+            for(let i=1; i<=activePlayers; i++) {
+                if(i !== playerNum) document.getElementById(`p${i}Panel`).style.opacity = "0.2";
+            }
+
+            createFirework(`p${playerNum}Panel`);
+
+            setTimeout(() => {
+                currentQIdx++;
+                loadQuestion();
+            }, 2000); 
+        } else {
+            // SALAH
+            AudioEngine.playTone('wrong');
+            lockPlayer(playerNum);
+        }
+    }
+
+    function lockPlayer(playerNum) {
+        const pIndex = playerNum - 1;
+        locks[pIndex] = true;
+        const panel = document.getElementById(`p${playerNum}Panel`);
+        panel.style.opacity = "0.4";
+        panel.style.filter = "grayscale(100%)"; 
+        
+        const grid = document.getElementById(`gridP${playerNum}`);
+        const originalContent = grid.innerHTML;
+        grid.innerHTML = "<div style='color:white; font-weight:bold; font-size:1.5em; text-align:center;'>❌<br>Tunggu<br>3 Detik</div>";
+
+        setTimeout(() => {
+            if (currentQIdx < activeQuestions.length) { 
+                locks[pIndex] = false;
+                panel.style.opacity = "1";
+                panel.style.filter = "none";
+                grid.innerHTML = originalContent; 
+                const q = activeQuestions[currentQIdx];
+                renderButtons(playerNum, q.opt, q.a);
+            }
+        }, LOCK_DURATION);
+
+        if (locks.slice(0, activePlayers).every(l => l === true)) {
+            setTimeout(() => {
+                currentQIdx++;
+                loadQuestion();
+            }, 1000);
+        }
+    }
+
+    function updateScores() {
+        for(let i=1; i<=activePlayers; i++) {
+            document.getElementById(`scoreP${i}`).innerText = scores[i-1];
+        }
+    }
+
+    function startTimer() {
+        clearInterval(timer);
+        timeLeft = 15;
+        document.getElementById('timerBar').style.width = "100%";
+        
+        timer = setInterval(() => {
+            timeLeft -= 0.1;
+            document.getElementById('timerBar').style.width = (timeLeft/15*100) + "%";
+            
+            if (timeLeft <= 0) {
+                clearInterval(timer);
+                currentQIdx++; 
+                loadQuestion();
+            }
+        }, 100);
+    }
+
+    function finishGame() {
+        clearInterval(timer);
+        AudioEngine.stopMusic(); // Stop Musik Latar
+        document.getElementById('questionBox').style.display = 'none';
+
+        let maxScore = Math.max(...scores.slice(0, activePlayers));
+        if(maxScore === 0) maxScore = -1; 
+        
+        if(maxScore > 0) AudioEngine.playTone('win'); // Play Fanfare
+
+        for(let i=1; i<=activePlayers; i++) {
+            const pIdx = i - 1;
+            const panel = document.getElementById(`p${i}Panel`);
+            const isWinner = (scores[pIdx] === maxScore);
+
+            panel.innerHTML = "";
+            panel.style.opacity = "1";
+            panel.style.filter = "none";
+            panel.style.justifyContent = "center";
+
+            const container = document.createElement('div');
+            container.className = "end-content";
+
+            if (isWinner) {
+                panel.style.background = "#27ae60";
+                createFirework(`p${i}Panel`);
+                setInterval(() => createFirework(`p${i}Panel`), 1500); 
+
+                container.innerHTML = `
+                    <div style="font-size:3em;">🏆</div>
+                    <h2 class="winner-title">JUARA!</h2>
+                    <div class="final-score">${scores[pIdx]}</div>
+                    <input type="text" id="winnerInput${i}" class="winner-input" placeholder="Tulis Namamu" maxlength="12">
+                    <button class="save-btn" onclick="saveRecord(${scores[pIdx]}, 'winnerInput${i}')">SIMPAN</button>
+                `;
+            } else {
+                panel.style.background = "#c0392b";
+                container.innerHTML = `
+                    <div style="font-size:3em;">📚</div>
+                    <h2 class="loser-title">BELAJAR LAGI</h2>
+                    <div class="final-score" style="font-size:2em">${scores[pIdx]}</div>
+                `;
+            }
+            panel.appendChild(container);
+        }
+    }
+
+    function saveRecord(score, inputId) {
+        const input = document.getElementById(inputId);
+        const name = input.value || "Anonim";
+        let records = JSON.parse(localStorage.getItem('battleRoyaleRecords')) || [];
+        records.push({ name: name, score: score });
+        records.sort((a,b) => b.score - a.score);
+        localStorage.setItem('battleRoyaleRecords', JSON.stringify(records.slice(0, 10)));
+        location.reload(); 
+    }
+
+    function renderLeaderboard() {
+        const list = document.getElementById('leaderboardList');
+        const records = JSON.parse(localStorage.getItem('battleRoyaleRecords')) || [];
+        if (records.length === 0) list.innerHTML = "Belum ada rekor.";
+        else {
+            list.innerHTML = records.map((r, i) => 
+                `<div style="display:flex; justify-content:space-between; border-bottom:1px solid #eee; padding:5px; font-size:0.9em;">
+                    <span>${i+1}. ${r.name}</span> <b>${r.score}</b>
+                </div>`
+            ).join('');
+        }
+    }
+</script>
+</body>
+</html>
